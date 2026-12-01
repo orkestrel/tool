@@ -1,7 +1,12 @@
 import {
+	appendMatrixConflict,
 	collectMatrixOwed,
+	dropMatrixRow,
 	executeScenarios,
 	renderMatrixOwed,
+	replaceMatrixOutcome,
+	replaceMatrixRow,
+	replaceMatrixWhy,
 	scanMatrix,
 	scanMatrixCases,
 	scanMatrixConflicts,
@@ -23,17 +28,10 @@ import {
 	TOOL_STATES,
 	TOOL_SUBJECTS,
 	TOOL_VALIDATIONS,
-	appendMatrixConflict,
 	buildToolScenarios,
 	collectToolCases,
 	createToolScenarioContext,
-	dropMatrixRow,
 	readToolMatrix,
-	replaceMatrixIdle,
-	replaceMatrixOwed,
-	replaceMatrixSilent,
-	replaceMatrixSpoken,
-	replaceMatrixTarget,
 	toFlatToolSubject,
 } from './setupServer.js'
 
@@ -174,7 +172,7 @@ describe('planted negative controls', () => {
 
 	it('catches a planted illegal terminal exit via scanMatrixTransitions', () => {
 		const matrix = readToolMatrix()
-		const exiting = replaceMatrixTarget(matrix, 'tool-7', 'active')
+		const exiting = replaceMatrixOutcome(matrix, 'tool-7', 'to', 'active')
 
 		expect(
 			scanMatrixTransitions(exiting, {
@@ -206,7 +204,10 @@ describe('planted negative controls', () => {
 
 	it('catches an unanswered outcome key via scanMatrixSilent', () => {
 		const matrix = readToolMatrix()
-		const silent = replaceMatrixSilent(matrix, 'tool-1', 'publication')
+		const silent = replaceMatrixRow(matrix, 'tool-1', (row) => ({
+			...row,
+			outcomes: row.outcomes.filter((outcome) => outcome.key !== 'publication'),
+		}))
 		const subjects = TOOL_SUBJECTS.map(toFlatToolSubject)
 
 		expect(scanMatrixSilent(silent, subjects, 'publication', 'today').length).toBeGreaterThan(0)
@@ -214,7 +215,13 @@ describe('planted negative controls', () => {
 
 	it('catches an unreached dead row via scanMatrixIdle', () => {
 		const matrix = readToolMatrix()
-		const dead = replaceMatrixIdle(matrix, 'tool-1', 'registered', 'unreachable')
+		const dead = replaceMatrixRow(matrix, 'tool-1', (row) => ({
+			...row,
+			checks: [
+				...row.checks.filter((check) => check.field !== 'registered'),
+				{ field: 'registered', comparison: 'equals', value: 'unreachable' },
+			],
+		}))
 		const subjects = TOOL_SUBJECTS.map(toFlatToolSubject)
 
 		expect(scanMatrixIdle(dead, subjects, 'today')).toHaveLength(1)
@@ -222,7 +229,7 @@ describe('planted negative controls', () => {
 
 	it('catches ungrounded prose via scanMatrixSpoken', () => {
 		const matrix = readToolMatrix()
-		const ungrounded = replaceMatrixSpoken(
+		const ungrounded = replaceMatrixWhy(
 			matrix,
 			'tool-1',
 			'Adding an absent tool validates schema without checking it.',
@@ -233,7 +240,14 @@ describe('planted negative controls', () => {
 
 	it('collects planted owed rows via collectMatrixOwed', () => {
 		const matrix = readToolMatrix()
-		const owed = collectMatrixOwed([replaceMatrixOwed(matrix, 'tool-2', 'next', 'add')])
+		const owed = collectMatrixOwed([
+			replaceMatrixRow(matrix, 'tool-2', (row) => ({
+				...row,
+				state: 'owed',
+				unit: 'next',
+				today: 'add',
+			})),
+		])
 
 		expect(owed).toEqual([{ unit: 'next', ids: ['tool-2'] }])
 		expect(renderMatrixOwed(owed)).toBe('owed next: 1 rows, tool-2')
