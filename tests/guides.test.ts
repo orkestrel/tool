@@ -51,7 +51,7 @@ await new GuideCommand({
 	} = await import('@src/core')
 	const { describe, expect, it } = await import('vitest')
 
-	it('manifest lists at least one guide', () => {
+	it('lists at least one guide in the manifest', () => {
 		expect(report.input).toEqual([])
 		expect(rows.length).toBeGreaterThan(0)
 		expect(rows.map((row) => row.entry.spec)).toContain(GUIDE_SPEC)
@@ -78,95 +78,91 @@ await new GuideCommand({
 		expect(report.pitch).toEqual([])
 	})
 
-	for (const { entry, guide, source } of rows) {
-		describe(`${entry.concept}`, () => {
-			it('uses only listed fence languages', () => {
-				expect(report.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('extracts a non-empty documented surface', () => {
-				expect(guide.surface().length).toBeGreaterThan(0)
-			})
-			it('re-exports every direct declaration that is not named internal', () => {
-				const stranded = findMissingSymbols(source.exports(), source.surface())
-				expect(stranded.filter((key) => !INTERNAL.includes(key))).toEqual([])
-			})
-			it('names no symbol internal that the barrel already exports', () => {
-				const stranded = findMissingSymbols(source.exports(), source.surface())
-				expect(INTERNAL.filter((key) => !stranded.includes(key))).toEqual([])
-			})
-			it('re-exports only direct declarations', () => {
-				expect(findMissingSymbols(source.surface(), source.exports())).toEqual([])
-			})
-			it('documents every barrel export', () => {
-				expect(findMissingSymbols(source.surface(), guide.surface())).toEqual([])
-			})
-			it('documents the exported error context with its faults member', () => {
-				expect(source.surface().some((symbol) => symbol.name === 'ToolErrorContext')).toBe(true)
-				expect(guide.surface().some((symbol) => symbol.name === 'ToolErrorContext')).toBe(true)
-				const row = requireValue(files[entry.spec], `Missing file: ${entry.spec}`)
-					.split('\n')
-					.find((line) => line.split('|')[1]?.trim() === '`ToolErrorContext`')
-				expect(row?.split('|')[3]?.trim()).toBe('`{ faults? }`')
-			})
-			it('documents only barrel exports', () => {
-				expect(findMissingSymbols(guide.surface(), source.surface())).toEqual([])
-			})
-
-			it('exposes no hidden module-scope declarations', () => {
-				expect(source.hidden().map(computeSymbolKey)).toEqual([])
-			})
-
-			it('carries every required populated section', () => {
-				expect(report.sections.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('keeps behavioral interfaces and implementing classes in parity', () => {
-				expect(report.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('documents every behavioral declaration', () => {
-				expect(report.declarations.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			// The equality gate: a `Summary` cell against its export's description paragraph, a
-			// titled fence against the `@example` of that title. `findDrift` owns the comparison
-			// and names both sides; converge the two sides with `npm run docs`, never by
-			// weakening this assertion. `findDrift` pairs an example only where a title is
-			// present on both sides, so an untitled `@example` block is outside this case. Each
-			// collected line is the spec, the key, and each side's text or `absent` — the same
-			// worklist `npm run docs` prints, so a failure here is read the way that command's
-			// output is.
-			it('keeps every compared summary and example equal to its source', () => {
-				expect(report.drift.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('keeps the executable example population non-empty', () => {
-				expect(report.examples.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('documents an example for every Surface function', () => {
-				expect(report.examples.functions.filter((finding) => finding.spec === entry.spec)).toEqual(
-					[],
-				)
-			})
-
-			it('documents an example for every method', () => {
-				expect(report.examples.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('imports only real exports in every ```ts fence', () => {
-				expect(report.imports.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-
-			it('resolves every relative link', () => {
-				expect(report.links.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
-			it('links only to test files that exist', () => {
-				expect(report.tests.filter((finding) => finding.spec === entry.spec)).toEqual([])
-			})
+	describe.for(rows)('$entry.concept', ({ entry, guide, source }) => {
+		it('uses only listed fence languages', () => {
+			expect(report.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
 		})
-	}
+
+		it('extracts a non-empty documented surface', () => {
+			expect(guide.surface().length).toBeGreaterThan(0)
+		})
+		it('re-exports every direct declaration that is not named internal', () => {
+			const stranded = findMissingSymbols(source.exports(), source.surface())
+			expect(stranded.filter((key) => !INTERNAL.includes(key))).toEqual([])
+		})
+		it('names no symbol internal that the barrel already exports', () => {
+			const stranded = findMissingSymbols(source.exports(), source.surface())
+			expect(INTERNAL.filter((key) => !stranded.includes(key))).toEqual([])
+		})
+		it('re-exports only direct declarations', () => {
+			expect(findMissingSymbols(source.surface(), source.exports())).toEqual([])
+		})
+		it('documents every barrel export', () => {
+			expect(findMissingSymbols(source.surface(), guide.surface())).toEqual([])
+		})
+		it('documents the exported error context with its faults member', () => {
+			expect(source.surface().some((symbol) => symbol.name === 'ToolErrorContext')).toBe(true)
+			expect(guide.surface().some((symbol) => symbol.name === 'ToolErrorContext')).toBe(true)
+			const row = requireValue(files[entry.spec], `Missing file: ${entry.spec}`)
+				.split('\n')
+				.find((line) => line.split('|')[1]?.trim() === '`ToolErrorContext`')
+			expect(row?.split('|')[3]?.trim()).toBe('`{ faults? }`')
+		})
+		it('documents only barrel exports', () => {
+			expect(findMissingSymbols(guide.surface(), source.surface())).toEqual([])
+		})
+
+		it('exposes no hidden module-scope declarations', () => {
+			expect(source.hidden().map(computeSymbolKey)).toEqual([])
+		})
+
+		it('carries every required populated section', () => {
+			expect(report.sections.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('keeps behavioral interfaces and implementing classes in parity', () => {
+			expect(report.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('documents every behavioral declaration', () => {
+			expect(report.declarations.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		// The equality gate: a `Summary` cell against its export's description paragraph, a
+		// titled fence against the `@example` of that title. `findDrift` owns the comparison
+		// and names both sides; converge the two sides with `npm run docs`, never by
+		// weakening this assertion. `findDrift` pairs an example only where a title is
+		// present on both sides, so an untitled `@example` block is outside this case. Each
+		// collected line is the spec, the key, and each side's text or `absent` — the same
+		// worklist `npm run docs` prints, so a failure here is read the way that command's
+		// output is.
+		it('keeps every compared summary and example equal to its source', () => {
+			expect(report.drift.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('keeps the executable example population non-empty', () => {
+			expect(report.examples.fences.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('documents an example for every Surface function', () => {
+			expect(report.examples.functions.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('documents an example for every method', () => {
+			expect(report.examples.methods.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('imports only real exports in every ```ts fence', () => {
+			expect(report.imports.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+
+		it('resolves every relative link', () => {
+			expect(report.links.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+		it('links only to test files that exist', () => {
+			expect(report.tests.filter((finding) => finding.spec === entry.spec)).toEqual([])
+		})
+	})
 
 	// The EXECUTED half. Every preceding case reads a name — from guide text or from source
 	// text — and a name that resolves proves nothing about the sentence beside it, so a fence

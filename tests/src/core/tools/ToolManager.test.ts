@@ -301,7 +301,7 @@ describe('ToolManager events', () => {
 		expect(recorders.clear.calls[2]?.[0][1]).toBe(first)
 	})
 
-	it('replacement reentry preserves publication consistency', () => {
+	it('preserves publication consistency during replacement reentry', () => {
 		const manager = new ToolManager()
 		const previous = new Tool({ name: 'echo', execute: () => 'previous' })
 		const replacement = new Tool({ name: 'echo', execute: () => 'replacement' })
@@ -360,7 +360,7 @@ describe('ToolManager events', () => {
 		expect(manager.tool('echo')).toBe(third)
 	})
 
-	it('destroy finishes with an empty registry', () => {
+	it('empties the registry on destroy', () => {
 		const manager = new ToolManager()
 		const tool = new Tool({ name: 'echo', execute: () => 'echo' })
 		manager.add(tool)
@@ -380,7 +380,7 @@ describe('ToolManager events', () => {
 		expect(manager.tools()).toEqual([])
 	})
 
-	it('a listener destroying the registry mid-emit does not stop its siblings', () => {
+	it('continues delivering to sibling listeners when one destroys the registry mid-emit', () => {
 		const manager = new ToolManager()
 		const tool = new Tool({ name: 'echo', execute: () => 'echo' })
 		const readings = createRecorder<readonly [boolean]>()
@@ -725,8 +725,9 @@ describe('ToolManager execution', () => {
 		expect(entered.count).toBe(0)
 	})
 
-	for (const [title, call, id, name] of MALFORMED_CALLS) {
-		it(`refuses a call with ${title} before any handler`, async () => {
+	it.for(MALFORMED_CALLS)(
+		'refuses a call with %s before any handler',
+		async ([_title, call, id, name]) => {
 			const entered = createRecorder<[]>()
 			const manager = new ToolManager()
 			manager.add(new Tool({ name: 'capture', strict: false, execute: entered.handler }))
@@ -739,8 +740,8 @@ describe('ToolManager execution', () => {
 					'malformed call: a call needs a string id, a string name, and a plain record of arguments',
 			})
 			expect(entered.count).toBe(0)
-		})
-	}
+		},
+	)
 
 	it('answers a malformed call inside a batch and runs its siblings', async () => {
 		const manager = new ToolManager()
@@ -1188,7 +1189,7 @@ describe('ToolManager batch execution', () => {
 		expect(missingError).toBe('tool not found: ghost')
 	})
 
-	it('fully resolves a success beside a hostile throw', async () => {
+	it('resolves a success beside a hostile throw', async () => {
 		const reason = {
 			toString: refuseConversion,
 		}

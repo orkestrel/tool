@@ -13,7 +13,14 @@ import {
 	createExplainRecorder,
 	createToolCall,
 	createUnreadableSchema,
+	refuseConversion,
 } from './setup.js'
+
+describe('refuseConversion', () => {
+	it('throws the blocked string conversion error', () => {
+		expect(() => refuseConversion()).toThrow('blocked string conversion')
+	})
+})
 
 describe('createToolCall', () => {
 	it('defaults the arguments record to empty and the id to call', () => {
@@ -57,7 +64,7 @@ describe('createExplainRecorder', () => {
 })
 
 describe('createChainSchema and createChainArguments', () => {
-	it('nest the same depth, so the chain schema reads the chain record', () => {
+	it('nests the same depth so the chain schema reads the chain record', () => {
 		expect(createChainSchema(1)).toEqual({
 			type: 'object',
 			properties: {

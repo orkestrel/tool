@@ -1018,21 +1018,23 @@ describe('Tool', () => {
 		expect(open.execute({ amount: 1, extra: 2 }, context)).toEqual({ amount: 1, extra: 2 })
 	})
 
-	for (const [title, parameters, args] of SCHEMA_VALID_CALLS) {
-		it(`accepts what the schema accepts: ${title}`, () => {
+	it.for(SCHEMA_VALID_CALLS)(
+		'accepts what the schema accepts for %s',
+		([_title, parameters, args]) => {
 			const tool = new Tool({ name: 'valid', parameters, execute: (received) => received })
 
 			expect(tool.execute(args, context)).toEqual(args)
-		})
-	}
+		},
+	)
 
-	for (const [title, parameters, args] of SCHEMA_DEFAULT_CALLS) {
-		it(`accepts a schema wherever its default sits: ${title}`, () => {
+	it.for(SCHEMA_DEFAULT_CALLS)(
+		'accepts a schema wherever its default sits for %s',
+		([_title, parameters, args]) => {
 			const tool = new Tool({ name: 'defaulted', parameters, execute: (received) => received })
 
 			expect(tool.execute(args, context)).toMatchObject(args)
-		})
-	}
+		},
+	)
 
 	it('fills a schema default under a closed object and leaves it absent under an open one', () => {
 		const properties = { limit: { type: 'number', default: 3 } }
@@ -1117,19 +1119,19 @@ describe('Tool', () => {
 		expect(recorder.count).toBe(0)
 	})
 
-	for (const [title, parameters] of NON_RECORD_PARAMETERS) {
-		for (const strict of [true, false]) {
-			it(`refuses ${title} as parameters when strict is ${String(strict)}`, () => {
-				const result = attempt((): unknown =>
-					Reflect.construct(Tool, [{ name: 'bad', parameters, strict, execute: () => 'ran' }]),
-				)
+	it.for(
+		NON_RECORD_PARAMETERS.flatMap(([title, parameters]) =>
+			[true, false].map((strict) => ({ title, parameters, strict })),
+		),
+	)('refuses $title as parameters when strict is $strict', ({ parameters, strict }) => {
+		const result = attempt((): unknown =>
+			Reflect.construct(Tool, [{ name: 'bad', parameters, strict, execute: () => 'ran' }]),
+		)
 
-				expect(result.success).toBe(false)
-				if (result.success || !isToolError(result.error)) throw new Error('Expected a schema error')
-				expect(result.error.code).toBe('SCHEMA')
-			})
-		}
-	}
+		expect(result.success).toBe(false)
+		if (result.success || !isToolError(result.error)) throw new Error('Expected a schema error')
+		expect(result.error.code).toBe('SCHEMA')
+	})
 
 	it('names the remedy when it refuses parameters', () => {
 		const result = attempt((): unknown =>
@@ -1298,7 +1300,7 @@ describe('Tool', () => {
 		).toBeUndefined()
 	})
 
-	it('does not catch a synchronous throw', () => {
+	it('propagates a synchronous throw without catching it', () => {
 		const tool = new Tool({
 			name: 'boom',
 			execute: () => {
@@ -1309,7 +1311,7 @@ describe('Tool', () => {
 		expect(() => tool.execute({}, context)).toThrow('sync boom')
 	})
 
-	it('does not swallow an asynchronous rejection', async () => {
+	it('propagates an asynchronous rejection without swallowing it', async () => {
 		const tool = new Tool({
 			name: 'reject',
 			execute: () => Promise.reject(new Error('async boom')),
