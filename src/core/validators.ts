@@ -1,16 +1,17 @@
+import type { Guard } from '@orkestrel/contract'
 import type { ToolCall } from './types.js'
-import { holds, isRecord, isString } from '@orkestrel/contract'
+import { isNonEmptyString, isRecord, recordOf } from '@orkestrel/contract'
 
 /**
- * Determines whether an unknown value is structurally a {@link ToolCall}, staying total
- * for malformed and adversarial input.
+ * Determines whether an unknown value is a closed {@link ToolCall}, staying total for
+ * malformed and unexpected input.
  *
  * @remarks
- * The accepted shape is a plain record with string `id` and `name` fields and a
- * plain-record `arguments` field. Extra fields are not read or verified.
+ * Accepts only a plain record carrying `id`, `name`, and `arguments` with no extra string
+ * keys, where `id` and `name` are non-empty strings and `arguments` is a plain record.
  *
  * @param value - The value to test
- * @returns True if the value has the complete tool-call shape; false otherwise
+ * @returns True if the value has the closed tool-call shape; false otherwise
  *
  * @example
  * ```ts
@@ -20,9 +21,8 @@ import { holds, isRecord, isString } from '@orkestrel/contract'
  * isToolCall({ id: '1', name: 'search', arguments: [] }) // false
  * ```
  */
-export function isToolCall(value: unknown): value is ToolCall {
-	return holds(
-		() =>
-			isRecord(value) && isString(value.id) && isString(value.name) && isRecord(value.arguments),
-	)
-}
+export const isToolCall: Guard<ToolCall> = recordOf({
+	id: isNonEmptyString,
+	name: isNonEmptyString,
+	arguments: isRecord,
+})

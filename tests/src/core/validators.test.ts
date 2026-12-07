@@ -2,21 +2,36 @@ import { isToolCall } from '@src/core'
 import { describe, expect, it } from 'vitest'
 
 describe('isToolCall', () => {
-	it('accepts complete calls with empty or populated argument records', () => {
+	it('accepts complete calls with empty, populated, or non-JSON argument records', () => {
 		expect(isToolCall({ id: '1', name: 'search', arguments: {} })).toBe(true)
 		expect(isToolCall({ id: '2', name: 'search', arguments: { query: 'birds' } })).toBe(true)
+		expect(
+			isToolCall({
+				id: '3',
+				name: 'search',
+				arguments: { count: 1n, timestamp: new Date(0) },
+			}),
+		).toBe(true)
 	})
 
-	it('ignores extra caller fields without reading them', () => {
-		const call = { id: '1', name: 'search', arguments: {} }
-		Object.defineProperty(call, 'caller', {
+	it('rejects extra keys without reading their getters', () => {
+		const call = { id: '1', name: 'search', arguments: {}, caller: 'extra' }
+		const throwingExtra = { id: '1', name: 'search', arguments: {} }
+		Object.defineProperty(throwingExtra, 'caller', {
 			get: () => {
 				throw new Error('extra fields are unread')
 			},
 		})
 
-		expect(() => isToolCall(call)).not.toThrow()
-		expect(isToolCall(call)).toBe(true)
+		expect(isToolCall(call)).toBe(false)
+		expect(() => isToolCall(throwingExtra)).not.toThrow()
+		expect(isToolCall(throwingExtra)).toBe(false)
+	})
+
+	it('rejects empty id or name fields', () => {
+		expect(isToolCall({ id: '', name: 'search', arguments: {} })).toBe(false)
+		expect(isToolCall({ id: '1', name: '', arguments: {} })).toBe(false)
+		expect(isToolCall({ id: '', name: '', arguments: {} })).toBe(false)
 	})
 
 	it('rejects non-record values and incomplete calls', () => {
